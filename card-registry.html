@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>デュエル・マスターズ カード登録帳</title>
+<meta name="claude:search" content="デュエル・マスターズのカードを登録して管理するアプリ。カード分類（クリーチャー、呪文、ツインパクトなど）、カード名を入力し、型番と枚数は行を追加して複数登録できる。一覧の最後に全体の枚数を表示する。トレーディングカードの所持管理帳。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#eef1f4;--surface:#fff;--ink:#1c2430;--muted:#5d6b7c;--line:#d3dae2;--accent:#1f5fbf;--accent-ink:#fff;--danger:#b3261e;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--surface:#1b222b;--ink:#e8edf2;--muted:#93a1b2;--line:#2c3744;--accent:#6aa3f2;--accent-ink:#0c1522;--danger:#f2877f}}
+:root[data-theme="dark"]{--bg:#12171d;--surface:#1b222b;--ink:#e8edf2;--muted:#93a1b2;--line:#2c3744;--accent:#6aa3f2;--accent-ink:#0c1522;--danger:#f2877f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",system-ui,sans-serif;line-height:1.6}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.9rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:20px}
+label,.lab{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+.field{margin-bottom:12px}
+input,select{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;padding:10px 18px}
+button.danger{color:var(--danger)}
+.erow{display:grid;grid-template-columns:1fr 88px auto;gap:8px;margin-bottom:8px;align-items:center}
+.erow button{padding:8px 12px}
+.row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar input,.bar select{flex:1 1 160px;width:auto}
+.card{padding:12px 0;border-top:1px solid var(--line)}
+.card:first-child{border-top:0}
+.head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.name{font-weight:700}
+.sum{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.type{display:inline-block;font-size:.78rem;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin-right:6px;color:var(--ink);font-weight:400}
+.ent{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font-size:.92rem}
+.mdl{color:var(--muted);overflow-wrap:anywhere}
+.qty{display:flex;align-items:center;gap:6px}
+.qty b{min-width:2.2em;text-align:center;font-variant-numeric:tabular-nums}
+.qty button{padding:0 10px}
+.acts{display:flex;gap:8px;margin-top:8px}
+.acts button{padding:4px 10px;font-size:.85rem}
+.empty{color:var(--muted);text-align:center;padding:24px 0}
+.grand{border-top:2px solid var(--ink);margin-top:8px;padding-top:12px;display:flex;justify-content:space-between;font-weight:700;font-size:1.1rem}
+.sub2{color:var(--muted);font-size:.85rem;text-align:right}
+.meta{color:var(--muted);font-size:.85rem}
+.scan{border:1px dashed var(--line);border-radius:8px;padding:12px;margin-bottom:14px}
+.scan .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.scan img{width:64px;height:90px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+.scan[hidden],.scan img[hidden],#found[hidden]{display:none}
+.frow{display:grid;grid-template-columns:24px 1fr 1fr 64px;gap:6px;margin:10px 0;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.frow [data-k=on]{width:20px;height:20px;padding:0;align-self:center}
+.frow [data-k=name]{grid-column:2/5}
+.frow [data-k=type]{grid-column:1/3}
+.frow input,.frow select{padding:8px;min-width:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>デュエル・マスターズ カード登録帳</h1>
+  <p class="sub">カード分類・カード名を入力し、型番と枚数は行を足して複数登録できます。</p>
+
+  <section class="panel" aria-label="カード登録">
+    <div class="scan" id="scanbox" hidden>
+      <div class="top">
+        <button type="button" id="scan">📷 カードを撮影して読み取る</button>
+        <img id="prev" alt="撮影したカード" hidden>
+      </div>
+      <input id="scanfile" type="file" accept="image/*" capture="environment" hidden>
+      <div class="meta" id="scanstat" role="status" style="margin-top:8px">カードを1枚〜複数枚、明るい場所で文字が読めるように撮影すると、名前・分類・型番を読み取ります。読み取り後は内容を確認してください。</div>
+      <div id="found" hidden></div>
+    </div>
+    <div class="field"><label for="type">カード分類</label>
+      <select id="type"></select></div>
+    <div class="field"><label for="name">カード名</label><input id="name" list="names" placeholder="例：ボルバルザーク・エクス" autocomplete="off"><datalist id="names"></datalist></div>
+    <div class="lab">型番と枚数</div>
+    <div id="entries"></div><datalist id="models"></datalist>
+    <button id="addrow" type="button">＋ 型番の行を追加</button>
+    <div class="row">
+      <button class="primary" id="save">登録する</button>
+      <button id="cancel" hidden>編集をやめる</button>
+    </div>
+    <div id="msg" class="meta" role="status" style="margin-top:8px"></div>
+  </section>
+
+  <section class="panel" aria-label="登録一覧">
+    <div class="bar">
+      <input id="q" type="search" placeholder="名前・型番で検索">
+      <select id="ft"><option value="">すべての分類</option></select>
+    </div>
+    <div id="list"></div>
+    <div class="grand"><span>全体の枚数</span><span id="grand"></span></div>
+    <div class="sub2" id="filtered"></div>
+  </section>
+</main>
+<script>
+(function(){
+  var KEY="cardRegistry.v1", CATS=["クリーチャー","進化クリーチャー","呪文","ツインパクト","クロスギア","城","フィールド","タマシード","オーラ","ドラグハート","サイキック・クリーチャー","GRクリーチャー","コレクション","その他"];
+  var cards=[], editId=null, rows=[];
+  var $=function(id){return document.getElementById(id)};
+  try{var raw=localStorage.getItem(KEY);if(raw)cards=JSON.parse(raw)||[];}catch(e){cards=[];}
+  // 旧形式（型番・枚数が1組）を新形式へ変換
+  cards=cards.map(function(c){
+    if(!c.entries)c={id:c.id,type:CATS.indexOf(c.type)>-1?c.type:"",name:c.name,entries:[{model:c.model||"",qty:c.qty||1}]};
+    return c;
+  });
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(cards));}catch(e){$("msg").textContent="この環境では保存できません。ページを閉じると消えます。";}}
+  function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+  function flash(t){$("msg").textContent=t;setTimeout(function(){if($("msg").textContent===t)$("msg").textContent="";},2500);}
+  function sumOf(c){return c.entries.reduce(function(a,e){return a+e.qty},0);}
+
+  $("type").innerHTML=CATS.map(function(t){return '<option>'+t+'</option>'}).join("");
+  $("ft").innerHTML+=CATS.map(function(t){return '<option>'+t+'</option>'}).join("");
+
+  function renderRows(){
+    fillModels("");$("entries").innerHTML=rows.map(function(r,i){
+      return '<div class="erow"><input data-f="model" list="models" data-i="'+i+'" value="'+esc(r.model).replace(/"/g,"&quot;")+'" placeholder="型番 例：DM25-RP1 12/84" aria-label="型番">'+
+        '<input data-f="qty" data-i="'+i+'" type="number" min="1" inputmode="numeric" value="'+r.qty+'" aria-label="枚数">'+
+        '<button type="button" data-rm="'+i+'" aria-label="この行を削除"'+(rows.length<2?' disabled':'')+'>✕</button></div>';
+    }).join("");
+  }
+  $("entries").oninput=function(e){
+    var t=e.target,i=t.dataset.i;if(i==null)return;
+    if(t.dataset.f==="model")fillModels(t.value);
+    rows[i][t.dataset.f]=t.dataset.f==="qty"?t.value:t.value;
+  };
+  $("entries").onclick=function(e){
+    var b=e.target.closest("button");if(!b||b.dataset.rm==null)return;
+    rows.splice(+b.dataset.rm,1);renderRows();
+  };
+  $("addrow").onclick=function(){rows.push({model:"",qty:1});renderRows();var m=$("entries").querySelectorAll('input[data-f="model"]');m[m.length-1].focus();};
+
+  function render(){
+    var q=$("q").value.trim().toLowerCase(), ft=$("ft").value;
+    var shown=cards.filter(function(c){
+      var hay=(c.name+" "+c.entries.map(function(e){return e.model}).join(" ")).toLowerCase();
+      return (!q||hay.indexOf(q)>-1)&&(!ft||c.type===ft);
+    });
+    $("list").innerHTML=shown.length?shown.map(function(c){
+      return '<div class="card"><div class="head"><div class="name"><span class="type">'+esc(c.type||"未分類")+'</span>'+esc(c.name)+'</div><div class="sum">計'+sumOf(c)+'枚</div></div>'+
+        c.entries.map(function(e,i){
+          return '<div class="ent"><span class="mdl">'+esc(e.model||"型番なし")+'</span><span class="qty">'+
+            '<button data-a="dec" data-id="'+c.id+'" data-i="'+i+'" aria-label="1枚減らす">−</button><b>'+e.qty+'枚</b>'+
+            '<button data-a="inc" data-id="'+c.id+'" data-i="'+i+'" aria-label="1枚増やす">＋</button></span></div>';
+        }).join("")+
+        '<div class="acts"><button data-a="edit" data-id="'+c.id+'">編集</button><button class="danger" data-a="del" data-id="'+c.id+'">削除</button></div></div>';
+    }).join(""):'<div class="empty">'+(cards.length?"条件に合うカードがありません。":"まだカードがありません。上のフォームから登録してください。")+'</div>';
+    fillNames();
+    var all=cards.reduce(function(a,c){return a+sumOf(c)},0);
+    $("grand").textContent=all+"枚（"+cards.length+"種類）";
+    var fs=shown.reduce(function(a,c){return a+sumOf(c)},0);
+    $("filtered").textContent=(q||ft)?"表示中の合計："+fs+"枚":"";
+  }
+
+  function reset(){editId=null;$("name").value="";$("type").selectedIndex=0;rows=[{model:"",qty:1}];renderRows();$("save").textContent="登録する";$("cancel").hidden=true;}
+
+  $("save").onclick=function(){
+    var name=$("name").value.trim();
+    if(!name){flash("カード名を入力してください。");$("name").focus();return;}
+    var entries=[];
+    for(var i=0;i<rows.length;i++){
+      var qty=parseInt(rows[i].qty,10), model=String(rows[i].model).trim();
+      if(!model&&rows.length>1&&!(qty>=1))continue;
+      if(!(qty>=1)){flash((i+1)+"行目の枚数は1以上の数字で入力してください。");return;}
+      entries.push({model:model,qty:qty});
+    }
+    if(!entries.length){flash("枚数を入力してください。");return;}
+    var data={type:$("type").value,name:name,entries:entries};
+    if(editId){cards=cards.map(function(c){return c.id===editId?Object.assign({id:c.id},data):c});flash("更新しました。");}
+    else{
+      var ex=cards.find(function(c){return c.name===name&&c.type===data.type});
+      if(ex){
+        if(!ex.type)ex.type=data.type;
+        var added=0,merged=0;
+        entries.forEach(function(n){
+          var hit=ex.entries.find(function(e){return e.model===n.model});
+          if(hit){hit.qty+=n.qty;merged++;}else{ex.entries.push({model:n.model,qty:n.qty});added++;}
+        });
+        flash("登録済みの「"+name+"」に統合しました（枚数を合算："+merged+"件、型番を追加："+added+"件）。");
+      }else{
+        data.id=String(Date.now())+Math.random().toString(36).slice(2,6);cards.unshift(data);flash("登録しました。");
+      }
+    }
+    persist();reset();render();
+  };
+  $("cancel").onclick=reset;
+  function mergeCard(name,type,entries){
+    var ex=cards.find(function(c){return c.name===name&&c.type===type});
+    if(ex){
+      if(!ex.type)ex.type=type;
+      entries.forEach(function(n){
+        var hit=ex.entries.find(function(e){return e.model===n.model});
+        if(hit)hit.qty+=n.qty;else ex.entries.push({model:n.model,qty:n.qty});
+      });
+      return {isNew:false};
+    }
+    cards.unshift({id:String(Date.now())+Math.random().toString(36).slice(2,6),type:type,name:name,
+      entries:entries.map(function(n){return {model:n.model,qty:n.qty}})});
+    return {isNew:true};
+  }
+  function fillModels(v){
+    v=String(v||"").trim();
+    var seen={},html="";
+    if(v)cards.forEach(function(c){c.entries.forEach(function(e){
+      if(e.model&&!seen[e.model]){seen[e.model]=1;html+='<option value="'+esc(e.model).replace(/"/g,"&quot;")+'">';}
+    });});
+    $("models").innerHTML=html;
+  }
+  $("entries").addEventListener("focusin",function(e){var t=e.target;if(t.dataset&&t.dataset.f==="model")fillModels(t.value);});
+  function fillNames(){
+    var v=$("name").value.trim();
+    $("names").innerHTML=v?cards.map(function(c){return '<option value="'+esc(c.name).replace(/"/g,"&quot;")+'">'}).join(""):"";
+  }
+  $("name").oninput=function(){
+    fillNames();
+    if(editId)return;
+    var v=this.value.trim(),ex=cards.find(function(c){return c.name===v});
+    
+  };
+  $("q").oninput=render;$("ft").onchange=render;
+
+  $("list").onclick=function(e){
+    var b=e.target.closest("button");if(!b)return;
+    var id=b.dataset.id,a=b.dataset.a,c=cards.find(function(x){return x.id===id});if(!c)return;
+    var i=b.dataset.i;
+    if(a==="inc"){c.entries[i].qty++;}
+    else if(a==="dec"){
+      if(c.entries[i].qty>1)c.entries[i].qty--;
+      else{flash("1枚のときは「編集」で行を消すか、カードごと削除してください。");return;}
+    }
+    else if(a==="del"){
+      if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="本当に削除";setTimeout(function(){b.dataset.sure="";b.textContent="削除";},3000);return;}
+      cards=cards.filter(function(x){return x.id!==id});
+    }
+    else if(a==="edit"){
+      editId=id;$("type").value=c.type||CATS[0];$("name").value=c.name;
+      rows=c.entries.map(function(e){return {model:e.model,qty:e.qty}});renderRows();
+      $("save").textContent="更新する";$("cancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"});return;
+    }
+    persist();render();
+  };
+  rows=[{model:"",qty:1}];renderRows();render();
+
+  // ---- カード撮影・読み取り ----
+  (async function(){
+    var sample=null;
+    try{sample=window.claude?await window.claude.use("sample"):null;}catch(e){sample=null;}
+    if(!sample)return;
+    try{var lim=await sample.limits();if(!lim||!lim.images)return;}catch(e){return;}
+    $("scanbox").hidden=false;
+    function shrink(file){
+      return new Promise(function(res,rej){
+        var url=URL.createObjectURL(file),im=new Image();
+        im.onload=function(){
+          var m=2000,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");
+          c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+          c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+          c.toBlob(function(b){URL.revokeObjectURL(url);b?res(b):rej(new Error("変換失敗"));},"image/jpeg",0.85);
+        };
+        im.onerror=function(){URL.revokeObjectURL(url);rej(new Error("画像を開けません"));};
+        im.src=url;
+      });
+    }
+    function say(t){$("scanstat").textContent=t;}
+    function at(t){return esc(String(t)).replace(/"/g,"&quot;");}
+    function cleanModel(t){
+      if(typeof t!=="string")return "";
+      return t.replace(/[©Ⓒⓒ]/g,"").trim().split(/[\s\u3000]+/).filter(function(x){return x&&x.indexOf("/")<0})[0]||"";
+    }
+    function dedupe(list){
+      var map={},out=[];
+      list.forEach(function(x){
+        if(!x||typeof x.name!=="string"||!x.name.trim())return;
+        var it={name:x.name.trim(),type:CATS.indexOf(x.type)>-1?x.type:"",model:cleanModel(x.model),qty:1},k=it.name+"|"+it.model;
+        if(map[k]){map[k].qty++;if(!map[k].type)map[k].type=it.type;}else{map[k]=it;out.push(it);}
+      });
+      return out;
+    }
+    function fillForm(it){
+      $("name").value=it.name;
+      if(it.type)$("type").value=it.type;
+      if(!String(rows[0].model).trim()){rows[0].model=it.model;rows[0].qty=it.qty;}
+      else if(it.model&&!rows.some(function(x){return x.model===it.model}))rows.push({model:it.model,qty:it.qty});
+      renderRows();
+    }
+    function showFound(items){
+      var box=$("found");
+      box.innerHTML=items.map(function(it){
+        return '<div class="frow"><input type="checkbox" data-k="on" checked aria-label="登録する">'+
+          '<input data-k="name" value="'+at(it.name)+'" aria-label="カード名">'+
+          '<select data-k="type" aria-label="カード分類"><option value="">未分類</option>'+CATS.map(function(c){return '<option'+(c===it.type?' selected':'')+'>'+c+'</option>'}).join("")+'</select>'+
+          '<input data-k="model" value="'+at(it.model)+'" placeholder="型番" aria-label="型番">'+
+          '<input data-k="qty" type="number" min="1" inputmode="numeric" value="'+it.qty+'" aria-label="枚数"></div>';
+      }).join("")+
+      '<div class="row"><button class="primary" type="button" id="foundok">選択したカードを登録</button><button type="button" id="foundng">閉じる</button></div>';
+      box.hidden=false;
+      $("foundng").onclick=function(){box.hidden=true;box.innerHTML="";};
+      $("foundok").onclick=function(){
+        var batch=[],bad=false;
+        box.querySelectorAll(".frow").forEach(function(r){
+          var g=function(k){return r.querySelector('[data-k="'+k+'"]')};
+          if(!g("on").checked)return;
+          var name=g("name").value.trim(),qty=parseInt(g("qty").value,10);
+          if(!name||!(qty>=1)){bad=true;return;}
+          batch.push({name:name,type:g("type").value,model:g("model").value.trim(),qty:qty});
+        });
+        if(bad){say("カード名と、1以上の枚数を確認してください。");return;}
+        if(!batch.length){say("登録するカードが選ばれていません。");return;}
+        var n=0,m=0,q=0;
+        batch.forEach(function(b){
+          var r=mergeCard(b.name,b.type,[{model:b.model,qty:b.qty}]);
+          q+=b.qty;if(r.isNew)n++;else m++;
+        });
+        persist();render();box.hidden=true;box.innerHTML="";
+        say(batch.length+"件（合計"+q+"枚）を登録しました。新規"+n+"件、登録済みへの統合"+m+"件。");
+      };
+    }
+    $("scan").onclick=function(){$("scanfile").click();};
+    $("scanfile").onchange=async function(){
+      var f=this.files&&this.files[0];this.value="";if(!f)return;
+      $("scan").disabled=true;say("読み取り中です。しばらくお待ちください…");
+      try{
+        var blob=await shrink(f);
+        var pv=$("prev");if(pv.dataset.u)URL.revokeObjectURL(pv.dataset.u);
+        pv.dataset.u=URL.createObjectURL(blob);pv.src=pv.dataset.u;pv.hidden=false;
+        var prompt='この画像にはデュエル・マスターズのカードが1枚以上写っています。写っているカードを1枚ずつ全て読み取り、次の形式のJSON配列だけを返してください（説明文やコードブロックは不要）。\n'+
+          '[{"name":"カード名","type":"カード分類","model":"型番"}]\n'+
+          '・同じカードが複数枚写っている場合は、その枚数分の要素を並べる。\n'+
+          '・type は次のいずれか1つを選ぶ：'+CATS.join("、")+'\n'+
+          '・ツインパクトは上下2つの名前を持つカード。name は「上の名前/下の名前」の形にする。\n'+
+          '・model は弾・商品コードだけ（例：RP11、26SD1R、DM25-RP1）。5/12 や 12/84 のような収録番号、G3/G7 などの記号、レアリティは含めない。型番（弾・商品コード）が読み取れない場合は、カード上の©に続く発売年の数字だけを model にする（例：©2006 なら 2006）。©や会社名は含めない。\n'+
+          '・カード名が読めないカードは含めない。読み取れない項目や自信のない項目は空文字にし、推測で補わない。';
+        var res=await sample.json(prompt,{images:[blob],modelTier:"default"});
+        var list=Array.isArray(res)?res:(res&&Array.isArray(res.cards)?res.cards:(res&&res.name?[res]:[]));
+        var items=dedupe(list);
+        if(!items.length){say("カードを読み取れませんでした。文字が読めるよう、明るい場所で近づいて撮り直してください。");return;}
+        if(items.length===1){fillForm(items[0]);say("入力欄に入れました。内容を確認して「登録する」を押してください。");return;}
+        showFound(items);
+        say(items.length+"種類のカードを見つけました。下の一覧を確認して登録してください。");
+      }catch(e){
+        var c=e&&e.code;
+        say(c==="not_granted"?"Claudeの利用が許可されていないため読み取れません。":c==="rate_limited"?"短時間に続けて実行しました。少し待ってからもう一度お試しください。":"読み取りに失敗しました。もう一度撮影してください。");
+      }finally{$("scan").disabled=false;}
+    };
+  })();
+})();
+</script>
+</body>
+</html>
